@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OfflinePay – Offline merchant payments (demo)</title>
+<meta name="claude:search" content="OfflinePay is a demo of an offline merchant payment system for India. Customers load limited offline value, pay merchants by simulated NFC tap with signed tokens, and merchants track each payment from locally accepted to pending reconciliation to settled. It includes an ESP32 terminal simulator and a provider and compliance checklist. All money is simulated.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;600;800&display=swap">
+<style>
+:root{--bg:#EEF1F4;--card:#fff;--ink:#12263F;--mute:#5B6B7F;--line:#D3DAE2;--sun:#F2A900;--sunink:#3A2A00;--ok:#1F7A52;--bad:#B6322B;--info:#2B5FA8;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1826;--card:#16263A;--ink:#E8EEF5;--mute:#9AABBF;--line:#2A3D55;--sunink:#2A1E00;--ok:#4CC38A;--bad:#F07A72;--info:#7FB0F0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E1826;--card:#16263A;--ink:#E8EEF5;--mute:#9AABBF;--line:#2A3D55;--sunink:#2A1E00;--ok:#4CC38A;--bad:#F07A72;--info:#7FB0F0;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+.ban{background:var(--sun);color:var(--sunink);font-weight:800;text-align:center;padding:8px 12px;font-size:14px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;max-width:1080px;margin:0 auto;padding:16px}
+h1{font-size:26px;margin:0;font-weight:800;letter-spacing:-.5px}h2{font-size:20px;margin:0 0 8px}h3{font-size:16px;margin:0 0 6px}
+.sub{color:var(--mute);font-size:14px;margin:0}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+nav{max-width:1080px;margin:0 auto;padding:0 16px;display:flex;gap:4px;overflow-x:auto;border-bottom:2px solid var(--line)}
+nav button{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:10px 14px;font:inherit;font-weight:600;color:var(--mute);cursor:pointer;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--sun)}
+main{max-width:1080px;margin:0 auto;padding:16px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.wide{grid-column:1/-1}
+button,select,input{font:inherit;color:var(--ink)}
+.btn{background:var(--ink);color:var(--bg);border:0;border-radius:6px;padding:9px 14px;font-weight:600;cursor:pointer}
+.btn.alt{background:none;color:var(--ink);border:1.5px solid var(--ink)}
+.btn.sun{background:var(--sun);color:var(--sunink)}
+.btn.sm{padding:4px 9px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--info);outline-offset:2px}
+input,select{background:var(--bg);border:1.5px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;margin:4px 0 10px}
+label{font-size:14px;font-weight:600}
+.big{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1.1}
+.row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+.pill{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700;border:1.5px solid currentColor}
+.s-ok{color:var(--ok)}.s-bad{color:var(--bad)}.s-info{color:var(--info)}.s-wait{color:var(--sunink);background:var(--sun);border-color:var(--sun)}.s-mute{color:var(--mute)}
+.msg{min-height:22px;font-size:14px;margin:6px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600}
+.stage{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px;border:2px dashed var(--line);border-radius:10px;margin-top:8px}
+.dev{flex:0 0 auto;width:64px;height:96px;border:3px solid var(--ink);border-radius:12px;display:grid;place-items:center;font-size:12px;font-weight:700;text-align:center}
+.dev.t{height:72px;width:88px;border-radius:6px}
+.wave{flex:1;height:6px;border-radius:3px;background:var(--line);position:relative;overflow:hidden}
+.wave.go::after{content:"";position:absolute;inset:0;width:40%;background:var(--sun);animation:mv .9s ease-out 1}
+@keyframes mv{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+@media(prefers-reduced-motion:reduce){.wave.go::after{animation:none;width:100%}}
+.life{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.oled{background:#06140C;color:#5CFFA0;font:15px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:14px;border-radius:8px;border:4px solid #333;min-height:110px;white-space:pre-wrap}
+.pad{display:grid;grid-template-columns:repeat(3,64px);gap:8px;margin-top:10px}
+.pad button{padding:12px 0}
+.log{max-height:240px;overflow:auto;font-size:13px;color:var(--mute)}
+.log div{padding:3px 0;border-bottom:1px solid var(--line)}
+ul.tight{margin:6px 0;padding-left:20px}
+.lock{border:1.5px solid var(--bad);border-radius:8px;padding:10px;color:var(--bad);font-size:14px}
+</style>
+</head>
+<body>
+<div class="ban" role="status">SIMULATED – NO REAL MONEY · Demo mode</div>
+<header>
+  <div><h1>OfflinePay</h1><p class="sub">Pay nearby merchants without internet. Every payment shows exactly where it stands.</p></div>
+  <div class="ctl">
+    <span class="pill" id="net"></span>
+    <button class="btn alt sm" id="tog">Go offline</button>
+  </div>
+</header>
+<nav role="tablist" id="tabs"></nav>
+<main id="view"></main>
+
+<script>
+const $=s=>document.querySelector(s);
+const MER=[{id:'M-1001',name:'Chai Corner'},{id:'M-1002',name:'Kirana Mart'},{id:'M-1003',name:'City Bus Kiosk'}];
+const ST={CREATED:['Created','s-mute'],AUTHENTICATION_PENDING:['Awaiting unlock','s-wait'],ACCEPTED_OFFLINE:['Accepted offline','s-info'],PENDING_RECONCILIATION:['Pending reconciliation','s-wait'],RECONCILED:['Reconciled','s-info'],SETTLED:['Settled','s-ok'],FAILED:['Failed','s-bad'],REJECTED:['Rejected','s-bad'],REFUND_PENDING:['Refund pending','s-wait'],REFUNDED:['Refunded','s-ok'],DISPUTED:['Disputed','s-bad']};
+const MERNOTE={ACCEPTED_OFFLINE:'Locally accepted only',PENDING_RECONCILIATION:'Locally accepted · waiting for sync',RECONCILED:'Verified by server · not yet settled',SETTLED:'Finally settled by provider',REJECTED:'Not accepted',FAILED:'Server could not verify',REFUND_PENDING:'Refund requested',REFUNDED:'Refunded to customer',DISPUTED:'Under dispute'};
+const S={online:true,bank:10000,offline:0,lim:{txn:500,total:2000,ttl:15},ctr:0,lastCtr:0,tx:[],audit:[],mSeen:new Set(),sSeen:new Set(),tab:'Customer',mer:'M-1001',pend:null,msg:'',pmsg:'',tmsg:'',oled:['OFFLINEPAY TERM','Merchant M-1001','Enter amount:','_'],kp:'',passkey:false,tapGo:false};
+const TABS=['Customer','Merchant','Terminal','Sync','Provider'];
+const enc=new TextEncoder();let KP;
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const unhex=h=>new Uint8Array(h.match(/../g).map(x=>parseInt(x,16)));
+const sign=async s=>hex(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},KP.privateKey,enc.encode(s)));
+const vfy=async(s,g)=>crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},KP.publicKey,unhex(g),enc.encode(s));
+const ft=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const inr=n=>'₹'+Number(n).toLocaleString('en-IN');
+const mname=id=>(MER.find(m=>m.id===id)||{}).name||id;
+const logA=m=>S.audit.unshift({t:Date.now(),m});
+function setSt(x,st,note){x.status=st;x.h.push([st,Date.now()]);logA(x.id.slice(0,8)+' → '+st+(note?' ('+note+')':''))}
+function mk(mid,amt){const x={id:crypto.randomUUID(),mid,amt,status:'CREATED',h:[],reason:'',tok:null,sig:null};x.h.push(['CREATED',Date.now()]);S.tx.unshift(x);return x}
+function rej(mid,amt,reason){const x=mk(mid,amt);x.reason=reason;setSt(x,'REJECTED',reason);return x}
+async function accept(tok,sig,mid){
+  if(tok.mid!==mid)return'Token is for a different merchant';
+  if(!(await vfy(JSON.stringify(tok),sig)))return'Invalid signature (tampered or unknown device)';
+  if(Date.now()>tok.exp)return'Token expired';
+  if(S.mSeen.has(tok.id))return'Duplicate transaction ID (replay blocked)';
+  if(tok.ctr<=S.lastCtr)return'Counter not increasing (replay blocked)';
+  return null}
+async function mkTok(mid,amt,expired){
+  const now=Date.now();const tok={id:crypto.randomUUID(),mid,amt,ctr:++S.ctr,iat:now,exp:expired?now-1000:now+S.lim.ttl*60000};
+  return{tok,sig:await sign(JSON.stringify(tok))}}
+function startPay(){
+  const mid=$('#pm').value,amt=Math.floor(+$('#pa').value);
+  if(!(amt>0))return say('Enter an amount greater than ₹0.');
+  if(amt>S.lim.txn)return say('Amount is above the per-payment limit of '+inr(S.lim.txn)+'.');
+  if(amt>S.offline)return say('Not enough offline value. Load more while online.');
+  const x=mk(mid,amt);setSt(x,'AUTHENTICATION_PENDING');S.pend=x.id;S.msg='';render()}
+async function confirmPay(){
+  const x=S.tx.find(t=>t.id===S.pend);if(!x)return;
+  if($('#pin').value!=='1234'){S.pmsg='Wrong demo PIN. Use 1234, or unlock with a passkey.';return render()}
+  S.pmsg='';S.pend=null;S.tapGo=true;
+  const{tok,sig}=await mkTok(x.mid,x.amt);x.tok=tok;x.sig=sig;x.id=tok.id;
+  const err=await accept(tok,sig,x.mid);
+  if(err){x.reason=err;setSt(x,'REJECTED',err);S.msg='Merchant rejected the payment: '+err}
+  else{S.mSeen.add(tok.id);S.lastCtr=tok.ctr;S.offline-=x.amt;setSt(x,'ACCEPTED_OFFLINE');setSt(x,'PENDING_RECONCILIATION');S.msg='Paid '+inr(x.amt)+' to '+mname(x.mid)+'. It will settle after you sync.'}
+  render();S.tapGo=false}
+async function passkey(){
+  try{if(!window.PublicKeyCredential)throw 0;
+    await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'OfflinePay demo'},user:{id:crypto.getRandomValues(new Uint8Array(8)),name:'demo@offlinepay',displayName:'Demo customer'},pubKeyCredParams:[{type:'public-key',alg:-7}],authenticatorSelection:{userVerification:'required'},timeout:30000}});
+    S.passkey=true;S.pmsg='Passkey created on this device. In production it would be registered with the server.'}
+  catch(e){S.pmsg='Passkeys are not available in this preview. Use the demo PIN 1234 instead.'}
+  render()}
+function say(m){S.msg=m;render()}
+function load(){
+  if(!S.online)return say('Go online to load offline value.');
+  const a=Math.floor(+$('#la').value);
+  if(!(a>0))return say('Enter an amount to load.');
+  if(a>S.bank)return say('Not enough demo bank balance.');
+  if(S.offline+a>S.lim.total)return say('Offline value is capped at '+inr(S.lim.total)+'. You can load up to '+inr(S.lim.total-S.offline)+' more.');
+  S.bank-=a;S.offline+=a;logA('Provisioned '+inr(a)+' offline value (simulated provider)');S.msg='Loaded '+inr(a)+' as offline value.';render()}
+async function sync(){
+  if(!S.online){S.tmsg='Go online to synchronize.';return render()}
+  let n=0;
+  for(const x of S.tx.filter(t=>t.status==='PENDING_RECONCILIATION')){
+    const okSig=await vfy(JSON.stringify(x.tok),x.sig);
+    if(!okSig){setSt(x,'FAILED','bad signature');continue}
+    if(S.sSeen.has(x.id)){setSt(x,'FAILED','duplicate at server');continue}
+    S.sSeen.add(x.id);setSt(x,'RECONCILED');n++}
+  S.tmsg=n+' payment(s) verified by the server. They are not settled until the provider confirms.';render()}
+function settle(){
+  if(!S.online){S.tmsg='Go online to receive provider confirmation.';return render()}
+  const ref='SIM-'+Math.floor(Math.random()*1e6);let n=0;
+  S.tx.filter(t=>t.status==='RECONCILED').forEach(x=>{x.ref=ref;setSt(x,'SETTLED','batch '+ref);n++});
+  S.tmsg=n?n+' payment(s) settled in simulated batch '+ref+'.':'Nothing reconciled yet. Sync first.';render()}
+async function attack(kind){
+  const mid=S.mer;const last=S.tx.find(t=>t.tok&&t.tok.mid===mid&&t.status!=='REJECTED');
+  let err,amt=0;
+  if(kind==='uid'){S.oled=['UID 04:A3:9F:12','REJECTED','A UID is not payment','authorization'];rej(mid,0,'Plain RFID UID is not payment authorization');S.tmsg='Rejected: a plain RFID UID cannot authorize a payment.';return render()}
+  if(kind==='exp'){const{tok,sig}=await mkTok(mid,50,true);amt=50;err=await accept(tok,sig,mid)}
+  else{if(!last){S.tmsg='Make one payment first so there is a token to attack.';return render()}
+    amt=last.amt;
+    if(kind==='replay')err=await accept(last.tok,last.sig,mid);
+    else{const t={...last.tok,amt:last.tok.amt+400};err=await accept(t,last.sig,mid)}}
+  rej(mid,amt,err||'unexpectedly accepted');S.tmsg='Merchant terminal rejected it: '+err;render()}
+function act(id,k){
+  const x=S.tx.find(t=>t.id===id);if(!x)return;
+  if(k==='ref'&&x.status==='SETTLED')setSt(x,'REFUND_PENDING');
+  else if(k==='refok'&&x.status==='REFUND_PENDING'){setSt(x,'REFUNDED');S.bank+=x.amt}
+  else if(k==='dis')setSt(x,'DISPUTED');
+  render()}
+function rcpt(id){
+  const x=S.tx.find(t=>t.id===id);
+  alertBox(`RECEIPT (SIMULATED – NO REAL MONEY)\nTransaction: ${x.id}\nMerchant: ${mname(x.mid)} (${x.mid})\nAmount: ${inr(x.amt)}\nStatus: ${ST[x.status][0]}\nTime: ${ft(x.h[0][1])}${x.ref?'\nSettlement batch: '+x.ref:''}`)}
+function alertBox(t){S.receipt=t;render()}
+const badge=s=>`<span class="pill ${ST[s][1]}">${ST[s][0]}</span>`;
+const life=()=>Object.keys(ST).map(k=>badge(k)).join('');
+function txTable(list,mer){
+  if(!list.length)return'<p class="sub">No payments yet.</p>';
+  return`<div class="scroll"><table><tr><th>Time</th><th>${mer?'Customer payment':'Merchant'}</th><th>Amount</th><th>Status</th><th></th></tr>`+list.map(x=>`<tr><td>${ft(x.h[0][1])}</td><td>${mer?x.id.slice(0,8):mname(x.mid)}${x.reason?'<br><span class="sub">'+x.reason+'</span>':''}</td><td>${inr(x.amt)}</td><td>${badge(x.status)}${mer?'<br><span class="sub">'+(MERNOTE[x.status]||'')+'</span>':''}</td><td>${x.status==='REJECTED'||!x.amt?'':`<button class="btn alt sm" data-r="${x.id}">Receipt</button> `+(x.status==='SETTLED'?`<button class="btn alt sm" data-a="ref" data-i="${x.id}">Refund</button> `:'')+(x.status==='REFUND_PENDING'?`<button class="btn alt sm" data-a="refok" data-i="${x.id}">Provider confirms</button> `:'')+(!['REFUNDED','DISPUTED'].includes(x.status)?`<button class="btn alt sm" data-a="dis" data-i="${x.id}">Dispute</button>`:'')}</td></tr>`).join('')+'</table></div>'}
+const vCustomer=()=>{
+  const p=S.tx.find(t=>t.id===S.pend);
+  return`<div class="grid">
+  <div class="card"><h2>Your balances</h2><div class="row"><div><p class="sub">Offline value (usable without internet)</p><div class="big">${inr(S.offline)}</div></div><div><p class="sub">Demo bank balance</p><div class="big">${inr(S.bank)}</div></div></div>
+  <p class="sub">Limits set by your provider: ${inr(S.lim.txn)} per payment, ${inr(S.lim.total)} held offline, tokens expire after ${S.lim.ttl} minutes.</p>
+  <label for="la">Load offline value (needs internet)</label><input id="la" type="number" min="1" value="1000"><button class="btn sun" id="lb">Load offline value</button></div>
+  <div class="card"><h2>Pay a merchant</h2>
+  ${p?`<p>Unlock to pay <b>${inr(p.amt)}</b> to <b>${mname(p.mid)}</b>.</p><label for="pin">Demo PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="1234"><div class="ctl"><button class="btn" id="cp">Unlock and tap</button><button class="btn alt" id="pp">Use passkey</button></div>`
+  :`<label for="pm">Merchant</label><select id="pm">${MER.map(m=>`<option value="${m.id}">${m.name} (${m.id})</option>`).join('')}</select><label for="pa">Amount (₹)</label><input id="pa" type="number" min="1" value="120"><button class="btn" id="sp">Start payment</button>`}
+  <p class="msg" role="status">${S.pmsg||S.msg}</p>
+  <div class="stage"><div class="dev">Your phone</div><div class="wave ${S.tapGo?'go':''}"></div><div class="dev t">Merchant terminal</div></div>
+  <p class="sub">Phone and terminal talk over simulated NFC. The token is signed with your device key; no internet is needed.</p></div>
+  <div class="card wide"><h2>Your payments</h2>${txTable(S.tx.filter(x=>x.status!=='CREATED'))}</div></div>`};
+const vMerchant=()=>{
+  const l=S.tx.filter(x=>x.mid===S.mer);const sum=f=>l.filter(f).reduce((a,x)=>a+x.amt,0);
+  const loc=l.filter(x=>['ACCEPTED_OFFLINE','PENDING_RECONCILIATION'].includes(x.status)),rec=l.filter(x=>x.status==='RECONCILED'),st=l.filter(x=>x.status==='SETTLED'),bad=l.filter(x=>['FAILED','REJECTED'].includes(x.status));
+  return`<div class="grid"><div class="card wide"><div class="row"><div><h2>${mname(S.mer)}</h2><p class="sub">Onboarding: verified (demo) · Merchant ID ${S.mer}</p></div><div style="min-width:220px"><label for="ms">Switch merchant</label><select id="ms">${MER.map(m=>`<option value="${m.id}" ${m.id===S.mer?'selected':''}>${m.name}</option>`).join('')}</select></div></div></div>
+  <div class="card"><h3>Locally accepted</h3><div class="big">${inr(loc.reduce((a,x)=>a+x.amt,0))}</div><p class="sub">${loc.length} payment(s). Not yours until reconciled and settled.</p></div>
+  <div class="card"><h3>Reconciled</h3><div class="big">${inr(rec.reduce((a,x)=>a+x.amt,0))}</div><p class="sub">${rec.length} payment(s). Verified, awaiting provider settlement.</p></div>
+  <div class="card"><h3>Settled</h3><div class="big s-ok">${inr(st.reduce((a,x)=>a+x.amt,0))}</div><p class="sub">${st.length} payment(s). Confirmed by provider.</p></div>
+  <div class="card"><h3>Failed or rejected</h3><div class="big s-bad">${bad.length}</div><p class="sub">Daily sales today: ${inr(sum(x=>!['FAILED','REJECTED','REFUNDED'].includes(x.status)))}</p></div>
+  <div class="card wide"><h2>Transactions</h2>${txTable(l.filter(x=>x.status!=='CREATED'&&x.status!=='AUTHENTICATION_PENDING'),true)}</div></div>`};
+const vTerm=()=>`<div class="grid"><div class="card"><h2>ESP32-S3 terminal simulator</h2><p class="sub">Simulates the OLED, keypad and NFC reader. Real hardware must use the provider’s certified payment protocol.</p>
+  <div class="oled">${S.oled.join('\n')}</div>
+  <div class="pad">${[1,2,3,4,5,6,7,8,9,'C',0,'OK'].map(k=>`<button class="btn alt" data-k="${k}">${k}</button>`).join('')}</div>
+  <p class="msg" role="status">${S.tmsg}</p></div>
+  <div class="card"><h2>Security tests</h2><p class="sub">Run these against <b>${mname(S.mer)}</b>. Each should be rejected by the merchant terminal.</p>
+  <div class="ctl" style="flex-direction:column;align-items:stretch"><button class="btn alt" data-t="replay">Replay the last token</button><button class="btn alt" data-t="exp">Send an expired token</button><button class="btn alt" data-t="tamper">Tamper with the amount</button><button class="btn alt" data-t="uid">Tap a plain RFID card UID</button></div>
+  <h3 style="margin-top:14px">Integration layers</h3><ul class="tight sub"><li>NFC reader: provider-certified secure element</li><li>Bluetooth: pairing with merchant phone, where supported</li><li>Simulation mode: this page, no hardware</li></ul></div></div>`;
+const vSync=()=>`<div class="grid"><div class="card"><h2>Synchronize and settle</h2><p class="sub">Server never trusts the phone’s balance or a “success” message. It re-verifies each signed token.</p>
+  <div class="ctl"><button class="btn sun" id="sy">1. Sync pending payments</button><button class="btn" id="se">2. Provider settlement file</button></div><p class="msg" role="status">${S.tmsg}</p>
+  <p class="sub">Pending: ${S.tx.filter(x=>x.status==='PENDING_RECONCILIATION').length} · Reconciled: ${S.tx.filter(x=>x.status==='RECONCILED').length} · Settled: ${S.tx.filter(x=>x.status==='SETTLED').length}</p></div>
+  <div class="card"><h2>Payment lifecycle</h2><div class="life">${life()}</div><p class="sub">A payment is never shown as settled until the provider confirms it.</p></div>
+  <div class="card wide"><h2>Audit log</h2><div class="log">${S.audit.map(a=>`<div>${ft(a.t)} · ${a.m}</div>`).join('')||'Nothing logged yet.'}</div></div></div>`;
+const vProv=()=>`<div class="grid"><div class="card"><h2>Mode</h2><div class="ctl"><span class="pill s-wait">Demo mode: active</span></div><div class="lock" style="margin-top:10px">Authorized real-money mode is locked. It needs a signed bank or payment-system provider agreement, credentials, certification and approvals. There is no simulated fallback in that mode.</div><button class="btn" disabled style="margin-top:10px">Enable real-money mode</button><p class="sub">This project has no regulatory approval and moves no real funds.</p></div>
+  <div class="card"><h2>Configurable limits</h2><label for="l1">Per payment (₹)</label><input id="l1" type="number" value="${S.lim.txn}"><label for="l2">Total offline value (₹)</label><input id="l2" type="number" value="${S.lim.total}"><label for="l3">Token validity (minutes)</label><input id="l3" type="number" value="${S.lim.ttl}"><button class="btn alt" id="ls">Save limits</button><p class="sub">Demo defaults only. Use the authorized provider’s actual limits, not UPI Lite’s.</p></div>
+  <div class="card"><h2>You can build independently</h2><ul class="tight"><li>Customer and merchant dashboards</li><li>Signed token format, replay and expiry checks</li><li>Sync, reconciliation and audit logs</li><li>ESP32 simulation and UI</li><li>Provider adapter interfaces</li></ul></div>
+  <div class="card"><h2>Needs an authorized provider</h2><ul class="tight"><li>Real offline value and credentials (secure element)</li><li>Bank and account linking, KYC, onboarding</li><li>NFC protocol spec and certified terminal</li><li>Acquiring, settlement, refunds and disputes</li><li>RBI offline framework approvals; NPCI rules if UPI is used</li></ul></div>
+  <div class="card wide"><h2>Provider adapter (interface only)</h2><p class="sub">Not implemented, since no provider documentation exists to build against: onboardCustomer · provisionInstrument · loadOfflineValue · issueOfflineCredential · verifyNfcTransaction · acquireMerchant · reconcile · confirmSettlement · refund · dispute</p></div></div>`;
+function render(){
+  $('#net').textContent=S.online?'Online':'Offline';$('#net').className='pill '+(S.online?'s-ok':'s-bad');$('#tog').textContent=S.online?'Go offline':'Go online';
+  $('#tabs').innerHTML=TABS.map(t=>`<button role="tab" aria-selected="${t===S.tab}" data-tab="${t}">${t==='Sync'?'Sync & settle':t==='Provider'?'Provider & compliance':t}</button>`).join('');
+  const v={Customer:vCustomer,Merchant:vMerchant,Terminal:vTerm,Sync:vSync,Provider:vProv}[S.tab]();
+  $('#view').innerHTML=(S.receipt?`<div class="card" style="margin-bottom:16px"><pre style="white-space:pre-wrap;margin:0">${S.receipt}</pre><button class="btn alt sm" id="rc">Close receipt</button></div>`:'')+v}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.tab){S.tab=b.dataset.tab;return render()}
+  if(b.id==='tog'){S.online=!S.online;return render()}
+  if(b.id==='lb')return load();if(b.id==='sp')return startPay();if(b.id==='cp')return confirmPay();if(b.id==='pp')return passkey();
+  if(b.id==='sy')return sync();if(b.id==='se')return settle();if(b.id==='rc'){S.receipt='';return render()}
+  if(b.id==='ls'){const a=+$('#l1').value,c=+$('#l2').value,d=+$('#l3').value;if(a>0&&c>=a&&d>0){S.lim={txn:a,total:c,ttl:d};S.msg=''}return render()}
+  if(b.dataset.r)return rcpt(b.dataset.r);if(b.dataset.a)return act(b.dataset.i,b.dataset.a);if(b.dataset.t)return attack(b.dataset.t);
+  if(b.dataset.k!==undefined){const k=b.dataset.k;
+    if(k==='C')S.kp='';else if(k==='OK'){const a=+S.kp;if(a>0){S.oled=['Merchant '+S.mer,'Amount '+inr(a),'TAP CUSTOMER PHONE','Ref '+crypto.randomUUID().slice(0,8)];S.tmsg='Amount sent. Customer pays from the Customer tab.'}S.kp=''}else S.kp+=k;
+    if(k!=='OK')S.oled=['OFFLINEPAY TERM','Merchant '+S.mer,'Enter amount:',(S.kp||'_')];render()}});
+document.addEventListener('change',e=>{if(e.target.id==='ms'){S.mer=e.target.value;render()}});
+crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']).then(k=>{KP=k;render()}).catch(()=>{$('#view').textContent='This browser cannot run the demo: Web Crypto is unavailable.'});
+render();
+</script>
+</body>
+</html>
